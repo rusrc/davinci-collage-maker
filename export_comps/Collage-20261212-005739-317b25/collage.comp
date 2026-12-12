@@ -1,0 +1,90 @@
+Composition {
+    CurrentTime = 0, RenderRange = { 0, 119 }, GlobalRange = { 0, 119 },
+    HiQ = true, Tools = {
+    Paper = Loader {
+        NameSet = true,
+        Clips = { Clip { ID = "Clip1", Filename = "D:/GitRepos/Davinci Collage Maker/export_comps/Collage-20261212-005739-317b25/media/paper.png", FormatID = "PNGFormat",
+            StartFrame = -1, LengthSetManually = true, TrimIn = 0, TrimOut = 0,
+            ExtendFirst = 0, ExtendLast = 119, Loop = 0, AspectMode = 0,
+            Depth = 0, TimeCode = 0, GlobalStart = 0, GlobalEnd = 119 } },
+        Inputs = { ["Clip1.PNGFormat.PostMultiply"] = Input { Value = 1 } }, ViewInfo = OperatorInfo { Pos = { 0, 0 } }
+    },
+    LeftImage = Loader {
+        NameSet = true,
+        Clips = { Clip { ID = "Clip1", Filename = "D:/GitRepos/Davinci Collage Maker/export_comps/Collage-20261212-005739-317b25/media/left.png", FormatID = "PNGFormat",
+            StartFrame = -1, LengthSetManually = true, TrimIn = 0, TrimOut = 0,
+            ExtendFirst = 0, ExtendLast = 119, Loop = 0, AspectMode = 0,
+            Depth = 0, TimeCode = 0, GlobalStart = 0, GlobalEnd = 119 } },
+        Inputs = { ["Clip1.PNGFormat.PostMultiply"] = Input { Value = 1 } }, ViewInfo = OperatorInfo { Pos = { 115, 0 } }
+    },
+    LeftTransform = Transform { NameSet = true, Inputs = {
+                Center = Input { SourceOp = "LeftPosition", Source = "Value" },
+                Angle = Input { SourceOp = "LeftAngle", Source = "Value" },
+                Input = Input { SourceOp = "LeftImage", Source = "Output" }
+            }, ViewInfo = OperatorInfo { Pos = { 115, 44 } } },
+    LeftPosition = XYPath { DrawMode = "ModifyOnly", Inputs = {
+                X = Input { SourceOp = "LeftX", Source = "Value" },
+                Y = Input { SourceOp = "LeftY", Source = "Value" }
+            } },
+    LeftX = BezierSpline { NameSet = true, KeyFrames = { [0] = { -0.22, RH = { 1.66667, -0.22 } }, [5] = { -0.22, LH = { 3.33333, -0.22 }, RH = { 9.33333, -0.22 } }, [18] = { 0.407, LH = { 13.6667, 0.407 }, RH = { 19.3333, 0.407 } }, [22] = { 0.395, LH = { 20.6667, 0.395 }, RH = { 23, 0.395 } }, [25] = { 0.377, LH = { 24, 0.377 }, RH = { 26.3333, 0.377 } }, [29] = { 0.383, LH = { 27.6667, 0.383 } } } },
+    LeftY = BezierSpline { NameSet = true, KeyFrames = { [0] = { 0.61, RH = { 1.66667, 0.61 } }, [5] = { 0.61, LH = { 3.33333, 0.61 }, RH = { 9.33333, 0.61 } }, [18] = { 0.596, LH = { 13.6667, 0.596 }, RH = { 19.3333, 0.596 } }, [22] = { 0.589, LH = { 20.6667, 0.589 }, RH = { 23, 0.589 } }, [25] = { 0.591, LH = { 24, 0.591 }, RH = { 26.3333, 0.591 } }, [29] = { 0.591, LH = { 27.6667, 0.591 } } } },
+    LeftAngle = BezierSpline { NameSet = true, KeyFrames = { [0] = { 12, RH = { 1.66667, 12 } }, [5] = { 12, LH = { 3.33333, 12 }, RH = { 9.33333, 12 } }, [18] = { -10, LH = { 13.6667, -10 }, RH = { 19.3333, -10 } }, [22] = { -6, LH = { 20.6667, -6 }, RH = { 23, -6 } }, [25] = { -8, LH = { 24, -8 }, RH = { 26.3333, -8 } }, [29] = { -7, LH = { 27.6667, -7 } } } },
+    LeftMerge = Merge { NameSet = true, Inputs = {
+                Background = Input { SourceOp = "Paper", Source = "Output" },
+                Foreground = Input { SourceOp = "LeftTransform", Source = "Output" }
+            }, ViewInfo = OperatorInfo { Pos = { 115, 87 } } },
+    RightImage = Loader {
+        NameSet = true,
+        Clips = { Clip { ID = "Clip1", Filename = "D:/GitRepos/Davinci Collage Maker/export_comps/Collage-20261212-005739-317b25/media/right.png", FormatID = "PNGFormat",
+            StartFrame = -1, LengthSetManually = true, TrimIn = 0, TrimOut = 0,
+            ExtendFirst = 0, ExtendLast = 119, Loop = 0, AspectMode = 0,
+            Depth = 0, TimeCode = 0, GlobalStart = 0, GlobalEnd = 119 } },
+        Inputs = { ["Clip1.PNGFormat.PostMultiply"] = Input { Value = 1 } }, ViewInfo = OperatorInfo { Pos = { 230, 0 } }
+    },
+    RightTransform = Transform { NameSet = true, Inputs = {
+                Center = Input { SourceOp = "RightPosition", Source = "Value" },
+                Angle = Input { SourceOp = "RightAngle", Source = "Value" },
+                Input = Input { SourceOp = "RightImage", Source = "Output" }
+            }, ViewInfo = OperatorInfo { Pos = { 230, 44 } } },
+    RightPosition = XYPath { DrawMode = "ModifyOnly", Inputs = {
+                X = Input { SourceOp = "RightX", Source = "Value" },
+                Y = Input { SourceOp = "RightY", Source = "Value" }
+            } },
+    RightX = BezierSpline { NameSet = true, KeyFrames = { [0] = { 1.22, RH = { 3.33333, 1.22 } }, [10] = { 1.22, LH = { 6.66667, 1.22 }, RH = { 14, 1.22 } }, [22] = { 0.603, LH = { 18, 0.603 }, RH = { 23.3333, 0.603 } }, [26] = { 0.636, LH = { 24.6667, 0.636 }, RH = { 27, 0.636 } }, [29] = { 0.627, LH = { 28, 0.627 } } } },
+    RightY = BezierSpline { NameSet = true, KeyFrames = { [0] = { 0.59, RH = { 3.33333, 0.59 } }, [10] = { 0.59, LH = { 6.66667, 0.59 }, RH = { 14, 0.59 } }, [22] = { 0.553, LH = { 18, 0.553 }, RH = { 23.3333, 0.553 } }, [26] = { 0.557, LH = { 24.6667, 0.557 }, RH = { 27, 0.557 } }, [29] = { 0.557, LH = { 28, 0.557 } } } },
+    RightAngle = BezierSpline { NameSet = true, KeyFrames = { [0] = { -11, RH = { 3.33333, -11 } }, [10] = { -11, LH = { 6.66667, -11 }, RH = { 14, -11 } }, [22] = { 8, LH = { 18, 8 }, RH = { 23.3333, 8 } }, [26] = { 3, LH = { 24.6667, 3 }, RH = { 27, 3 } }, [29] = { 5, LH = { 28, 5 } } } },
+    RightMerge = Merge { NameSet = true, Inputs = {
+                Background = Input { SourceOp = "LeftMerge", Source = "Output" },
+                Foreground = Input { SourceOp = "RightTransform", Source = "Output" }
+            }, ViewInfo = OperatorInfo { Pos = { 230, 87 } } },
+    CharacterImage = Loader {
+        NameSet = true,
+        Clips = { Clip { ID = "Clip1", Filename = "D:/GitRepos/Davinci Collage Maker/export_comps/Collage-20261212-005739-317b25/media/character.png", FormatID = "PNGFormat",
+            StartFrame = -1, LengthSetManually = true, TrimIn = 0, TrimOut = 0,
+            ExtendFirst = 0, ExtendLast = 119, Loop = 0, AspectMode = 0,
+            Depth = 0, TimeCode = 0, GlobalStart = 0, GlobalEnd = 119 } },
+        Inputs = { ["Clip1.PNGFormat.PostMultiply"] = Input { Value = 1 } }, ViewInfo = OperatorInfo { Pos = { 345, 0 } }
+    },
+    CharacterTransform = Transform { NameSet = true, Inputs = {
+                Center = Input { SourceOp = "CharacterPosition", Source = "Value" },
+                Angle = Input { SourceOp = "CharacterAngle", Source = "Value" },
+                Input = Input { SourceOp = "CharacterImage", Source = "Output" }
+            }, ViewInfo = OperatorInfo { Pos = { 345, 44 } } },
+    CharacterPosition = XYPath { DrawMode = "ModifyOnly", Inputs = {
+                X = Input { SourceOp = "CharacterX", Source = "Value" },
+                Y = Input { SourceOp = "CharacterY", Source = "Value" }
+            } },
+    CharacterX = BezierSpline { NameSet = true, KeyFrames = { [0] = { 0.535, RH = { 10, 0.535 } }, [30] = { 0.535, LH = { 20, 0.535 }, RH = { 34, 0.535 } }, [42] = { 0.552, LH = { 38, 0.552 }, RH = { 43.3333, 0.552 } }, [46] = { 0.544, LH = { 44.6667, 0.544 }, RH = { 47, 0.544 } }, [49] = { 0.547, LH = { 48, 0.547 } } } },
+    CharacterY = BezierSpline { NameSet = true, KeyFrames = { [0] = { -0.29, RH = { 10, -0.29 } }, [30] = { -0.29, LH = { 20, -0.29 }, RH = { 34, -0.29 } }, [42] = { 0.296, LH = { 38, 0.296 }, RH = { 43.3333, 0.296 } }, [46] = { 0.226, LH = { 44.6667, 0.226 }, RH = { 47, 0.226 } }, [49] = { 0.248, LH = { 48, 0.248 } } } },
+    CharacterAngle = BezierSpline { NameSet = true, KeyFrames = { [0] = { -10, RH = { 10, -10 } }, [30] = { -10, LH = { 20, -10 }, RH = { 34, -10 } }, [42] = { 7, LH = { 38, 7 }, RH = { 43.3333, 7 } }, [46] = { -4, LH = { 44.6667, -4 }, RH = { 47, -4 } }, [49] = { -2, LH = { 48, -2 } } } },
+    CharacterMerge = Merge { NameSet = true, Inputs = {
+                Background = Input { SourceOp = "RightMerge", Source = "Output" },
+                Foreground = Input { SourceOp = "CharacterTransform", Source = "Output" }
+            }, ViewInfo = OperatorInfo { Pos = { 345, 87 } } },
+    MediaOut1 = MediaOut { Inputs = {
+        Index = Input { Value = "0" }, Input = Input { SourceOp = "CharacterMerge", Source = "Output" }
+    }, ViewInfo = OperatorInfo { Pos = { 460, 87 } } }
+    },
+    Prefs = { Comp = { FrameFormat = { Width = 1920, Height = 1080, Rate = 30 },
+        Unsorted = { GlobalStart = 0, GlobalEnd = 119 } } }
+}
