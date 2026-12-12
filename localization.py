@@ -37,8 +37,15 @@ MESSAGES = {
     "operation_failed": Text("Операция не завершилась.", "The operation could not be completed."),
     "invalid_source": Text("Выбери изображение JPG или PNG.", "Choose a JPG or PNG image."),
     "wait": Text("Дождись окончания текущей операции.", "Wait for the current operation to finish."),
-    "language_unsaved": Text("Язык переключён. Сохранить его для следующего запуска не удалось.",
-                             "Language changed. It could not be saved for the next launch."),
+    "settings_unsaved": Text("Не удалось сохранить настройки для следующего запуска.",
+                             "Could not save the settings for the next launch."),
+    "demo_fallback": Text("Демо вместо удалённого файла", "Demo in place of missing file"),
+    "restored": Text("Восстановлены настройки коллажа.", "Collage settings restored."),
+    "invalid_size": Text("Введи целый процент больше нуля.", "Enter a whole percentage above zero."),
+    "duration_range": Text("Длительность от {minimum} до 60 сек с шагом 0,1.",
+                           "Enter a duration from {minimum} to 60 sec in 0.1 sec increments."),
+    "duration_extended": Text("Клип продлён до {minimum} сек, чтобы все элементы успели появиться.",
+                              "Clip extended to {minimum} sec so all elements have time to appear."),
 }
 
 
@@ -48,23 +55,25 @@ def settings_path():
     return directory / "Collage Maker" / "settings.json"
 
 
-def load_language():
+def load_settings():
     try:
         settings = json.loads(settings_path().read_text(encoding="utf-8"))
-        if isinstance(settings, dict) and settings.get("language") in ("ru", "en"):
-            return settings["language"]
+        if isinstance(settings, dict):
+            return settings
     except (OSError, ValueError):
         pass
-    return "ru"
+    return {}
 
 
-def save_language(language):
+def save_settings(settings):
     path = settings_path()
     path.parent.mkdir(parents=True, exist_ok=True)
-    with NamedTemporaryFile(dir=path.parent, mode="w", encoding="utf-8", delete=False) as stream:
-        temporary = Path(stream.name)
-        json.dump({"language": language}, stream)
+    temporary = None
     try:
+        with NamedTemporaryFile(dir=path.parent, mode="w", encoding="utf-8", delete=False) as stream:
+            temporary = Path(stream.name)
+            json.dump(settings, stream, ensure_ascii=False, indent=2)
         temporary.replace(path)
     finally:
-        temporary.unlink(missing_ok=True)
+        if temporary is not None:
+            temporary.unlink(missing_ok=True)

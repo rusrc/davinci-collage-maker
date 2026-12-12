@@ -12,7 +12,7 @@ FPS_OPTIONS = (30, 60)
 
 
 def end_frame(fps, duration_seconds):
-    return duration_seconds * fps - 1
+    return round(duration_seconds * fps) - 1
 
 
 def loader(name, path, x, last_frame):

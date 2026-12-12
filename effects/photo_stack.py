@@ -1,13 +1,14 @@
 from dataclasses import dataclass, replace
 from functools import lru_cache
-from math import pi, sin, tau
+from math import ceil, cos, pi, radians, sin, tau
 
 from PIL import Image, ImageDraw, ImageFilter, ImageOps
 
 from collage_export import FPS, FPS_OPTIONS, SIZE, end_frame, fusion_composition, loader
+from collage_fonts import DEFAULT_FONT, FONTS, load_font
 from localization import Text
 
-from .spec import Effect, Source, Toggle, UnsupportedImage
+from .spec import Effect, Field, Source, Toggle, UnsupportedImage
 
 
 DURATION_SECONDS = 4
@@ -21,6 +22,16 @@ TOGGLES = (
     Toggle("live_background", Text("Живой фон", "Animated background"), "paper"),
     Toggle("keep_background", Text("Сохранить фон персонажа", "Keep character background"),
            "character", reprepare=True),
+)
+SPEEDS = {"0.75×": 0.75, "1×": 1, "1.25×": 1.25, "1.5×": 1.5}
+FIELDS = (
+    (Field("title", Text("Текст", "Text"), ""),
+     Field("font", Text("Шрифт", "Font"), DEFAULT_FONT, choices=tuple(FONTS))),
+    (Field("speed", Text("Скорость появления", "Entrance speed"), "1×", choices=tuple(SPEEDS)),
+     Field("duration", Text("Длительность", "Clip duration"), float(DURATION_SECONDS),
+           unit=Text("сек", "sec"), maximum=60)),
+    *((Field(f"size_{name}", Text("Размер", "Size"), 100, source=name, unit=Text("%", "%")),)
+      for name in ("left", "right", "character")),
 )
 MESSAGES = {
     "cutout_unavailable": Text("Автовырезка недоступна. Персонаж оформлен на бумажной карточке.",
@@ -43,6 +54,7 @@ class Pose:
     x: float
     y: float
     angle: float
+    opacity: float = 1
 
 
 # Motion is authored at 30 fps. Coordinates use Fusion's lower-left origin.
@@ -63,6 +75,7 @@ MOTION = {
         (46, 0.544, 0.226, -4), (49, 0.547, 0.248, -2),
     )),
 }
+TITLE_MOTION = (Pose(0, 0.5, 0.53, 0, 0), Pose(54, 0.5, 0.53, 0, 0), Pose(64, 0.5, 0.5, 0))
 
 
 def load_image(path):
@@ -217,20 +230,97 @@ def pose_at(keys, frame):
             eased = amount * amount * (3 - 2 * amount)
             return Pose(frame, *(
                 getattr(start, field) + eased * (getattr(end, field) - getattr(start, field))
-                for field in ("x", "y", "angle")
+                for field in ("x", "y", "angle", "opacity")
             ))
     return keys[-1]
 
 
+def timeline_frame(frame, fps, speed):
+    return round(frame * fps / (FPS * SPEEDS[speed]))
+
+
+def minimum_duration(options):
+    last = TITLE_MOTION[-1] if options["title"].strip() else MOTION["character"][-1]
+    return max(ceil((timeline_frame(last.frame, fps, options["speed"]) + 1) * 10 / fps)
+               for fps in FPS_OPTIONS) / 10
+
+
+@lru_cache(maxsize=32)
+def motion_at_rate(name, fps, speed, scale):
+    keys = TITLE_MOTION if name == "title" else MOTION[name]
+    factor = max(1, scale)
+    return tuple(replace(
+        pose,
+        frame=timeline_frame(pose.frame, fps, speed),
+        x=pose.x * factor if pose.x < 0 else 1 + (pose.x - 1) * factor if pose.x > 1 else pose.x,
+        y=pose.y * factor if pose.y < 0 else pose.y,
+    ) for pose in keys)
+
+
+@lru_cache(maxsize=4)
+def title_image(text, font_name, size=SIZE):
+    if size != SIZE:
+        return title_image(text, font_name).resize(size, Image.Resampling.LANCZOS)
+
+    canvas = Image.new("RGBA", SIZE)
+    painter = ImageDraw.Draw(canvas)
+    max_width, max_height = 1600, 142
+    if load_font(font_name, 82).getlength(text) > max_width:
+        split_at = [index for index, char in enumerate(text) if char == " "]
+        if split_at:
+            middle = min(split_at, key=lambda index: abs(index - len(text) / 2))
+            text = f"{text[:middle]}\n{text[middle + 1:]}"
+
+    low, high = 1, 82
+    while low < high:
+        estimate = (low + high + 1) // 2
+        font = load_font(font_name, estimate)
+        x0, y0, x1, y1 = painter.multiline_textbbox((0, 0), text, font=font, spacing=6, stroke_width=3)
+        if x1 - x0 <= max_width and y1 - y0 <= max_height:
+            low = estimate
+        else:
+            high = estimate - 1
+    font = load_font(font_name, low)
+    x0, y0, x1, _ = painter.multiline_textbbox((0, 0), text, font=font, spacing=6, stroke_width=3)
+    position = ((SIZE[0] - (x1 - x0)) / 2 - x0, 55 - y0)
+    painter.multiline_text(position, text, font=font, fill="#302318", stroke_width=3,
+                           stroke_fill="#fff4db", spacing=6, align="center")
+    return canvas
+
+
+def composite_pose(paper, layer, pose, scale):
+    if pose.opacity == 0:
+        return
+    width, height = paper.size
+    if scale == 1:
+        image = layer.rotate(pose.angle, Image.Resampling.BICUBIC)
+        position = (round((pose.x - 0.5) * width), round((0.5 - pose.y) * height))
+    else:
+        # Inverse transform keeps the resized layer bounded by the output canvas.
+        angle = radians(pose.angle)
+        c, s = cos(angle), sin(angle)
+        x, y = pose.x / scale * width, ((1 - pose.y) / scale) * height
+        affine = (c / scale, -s / scale, width / 2 - c * x + s * y,
+                  s / scale, c / scale, height / 2 - s * x - c * y)
+        image = layer.transform(paper.size, Image.Transform.AFFINE, affine, Image.Resampling.BICUBIC)
+        position = (0, 0)
+    if pose.opacity < 1:
+        image.putalpha(image.getchannel("A").point(lambda value: round(value * pose.opacity)))
+    paper.alpha_composite(image, position)
+
+
 def preview_at(layers, frame, fps, options):
     paper = layers[paper_at(frame, fps) if options["live_background"] else "paper"].copy()
-    for name, keys in MOTION.items():
-        layer = layers[name]
-        pose = pose_at(keys, frame * FPS / fps)
-        image = layer.rotate(pose.angle, Image.Resampling.BICUBIC)
-        paper.alpha_composite(image, (
-            round((pose.x - 0.5) * paper.width), round((0.5 - pose.y) * paper.height),
-        ))
+    speed = options["speed"]
+    for name in MOTION:
+        scale = options[f"size_{name}"] / 100
+        pose = pose_at(motion_at_rate(name, fps, speed, scale), frame)
+        composite_pose(paper, layers[name], pose, scale)
+    text = " ".join(options["title"].split())
+    if text:
+        pose = pose_at(motion_at_rate("title", fps, speed, 1), frame)
+        if pose.opacity > 0:
+            composite_pose(paper, title_image(text, options["font"], paper.size), pose, 1)
     return paper
 
 
@@ -250,12 +340,12 @@ def spline(name, keys, field):
     return f"{name} = BezierSpline {{ NameSet = true, KeyFrames = {{ {', '.join(frames)} }} }}"
 
 
-def paper_switch(name, background, foreground, selected, fps, x):
+def paper_switch(name, background, foreground, selected, fps, x, last_frame):
     spline_name = f"{name}Mix"
     keys = ["[0] = { 0 }"]
     previous = 0
     step = fps // PAPER_CHANGES_PER_SECOND
-    for frame in range(step, end_frame(fps, DURATION_SECONDS) + 1, step):
+    for frame in range(step, last_frame + 1, step):
         value = int(paper_at(frame, fps) == selected)
         if value != previous:
             keys.append(f"[{frame}] = {{ {value}, LH = {{ {frame}, {previous} }}, Flags = {{ StepIn = true }} }}")
@@ -270,11 +360,10 @@ def paper_switch(name, background, foreground, selected, fps, x):
     ]
 
 
-def composition(files, fps):
+def composition(files, fps, options):
     if fps not in FPS_OPTIONS:
         raise ValueError(f"Unsupported frame rate: {fps}")
-    last_frame = end_frame(fps, DURATION_SECONDS)
-    frame_scale = fps // FPS
+    last_frame = end_frame(fps, options["duration"])
     tools = [loader("Paper", files["paper"], 0, last_frame)]
     background = "Paper"
     if PAPER_ALTERNATES[0] in files:
@@ -282,19 +371,24 @@ def composition(files, fps):
         tools.extend([
             loader("PaperB", files[state_b], -230, last_frame),
             loader("PaperC", files[state_c], -115, last_frame),
-            *paper_switch("PaperAB", "Paper", "PaperB", state_b, fps, -115),
-            *paper_switch("PaperLive", "PaperAB", "PaperC", state_c, fps, 0),
+            *paper_switch("PaperAB", "Paper", "PaperB", state_b, fps, -115, last_frame),
+            *paper_switch("PaperLive", "PaperAB", "PaperC", state_c, fps, 0, last_frame),
         ])
         background = "PaperLive"
-    for column, (layer, poses) in enumerate(MOTION.items(), 1):
+    foregrounds = (*MOTION, "title") if "title" in files else tuple(MOTION)
+    for column, layer in enumerate(foregrounds, 1):
         name = layer.title()
         x = column * 115
-        keys = tuple(replace(pose, frame=pose.frame * frame_scale) for pose in poses)
+        scale = options.get(f"size_{layer}", 100) / 100
+        keys = motion_at_rate(layer, fps, options["speed"], scale)
+        size_input = f"\n                Size = Input {{ Value = {scale:.12g} }}," if scale != 1 else ""
+        blend_input = (',\n                Blend = Input { SourceOp = "TitleOpacity", Source = "Value" }'
+                       if layer == "title" else "")
         tools.extend([
             loader(f"{name}Image", files[layer], x, last_frame),
             f'''{name}Transform = Transform {{ NameSet = true, Inputs = {{
                 Center = Input {{ SourceOp = "{name}Position", Source = "Value" }},
-                Angle = Input {{ SourceOp = "{name}Angle", Source = "Value" }},
+                Angle = Input {{ SourceOp = "{name}Angle", Source = "Value" }},{size_input}
                 Input = Input {{ SourceOp = "{name}Image", Source = "Output" }}
             }}, ViewInfo = OperatorInfo {{ Pos = {{ {x}, 44 }} }} }}''',
             f'''{name}Position = XYPath {{ DrawMode = "ModifyOnly", Inputs = {{
@@ -306,14 +400,17 @@ def composition(files, fps):
             spline(f"{name}Angle", keys, "angle"),
             f'''{name}Merge = Merge {{ NameSet = true, Inputs = {{
                 Background = Input {{ SourceOp = "{background}", Source = "Output" }},
-                Foreground = Input {{ SourceOp = "{name}Transform", Source = "Output" }}
+                Foreground = Input {{ SourceOp = "{name}Transform", Source = "Output" }}{blend_input}
             }}, ViewInfo = OperatorInfo {{ Pos = {{ {x}, 87 }} }} }}''',
         ])
+        if layer == "title":
+            tools.append(spline("TitleOpacity", keys, "opacity"))
         background = f"{name}Merge"
 
+    output_x = 115 * (len(foregrounds) + 1)
     tools.append(f'''MediaOut1 = MediaOut {{ Inputs = {{
         Index = Input {{ Value = "0" }}, Input = Input {{ SourceOp = "{background}", Source = "Output" }}
-    }}, ViewInfo = OperatorInfo {{ Pos = {{ 460, 87 }} }} }}''')
+    }}, ViewInfo = OperatorInfo {{ Pos = {{ {output_x}, 87 }} }} }}''')
     return fusion_composition(tools, fps, last_frame)
 
 
@@ -322,7 +419,11 @@ def export_layers(layers, options):
     names = tuple(source.id for source in SOURCES)
     if options["live_background"]:
         names += PAPER_ALTERNATES
-    return {name: layers[name] for name in names}
+    exported = {name: layers[name] for name in names}
+    text = " ".join(options["title"].split())
+    if text:
+        exported["title"] = title_image(text, options["font"])
+    return exported
 
 
 PHOTO_STACK = Effect(
@@ -336,4 +437,6 @@ PHOTO_STACK = Effect(
     preview_at=preview_at,
     export_layers=export_layers,
     composition=composition,
+    fields=FIELDS,
+    minimum_duration=minimum_duration,
 )
